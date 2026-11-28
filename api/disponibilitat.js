@@ -1,4 +1,7 @@
 // Casa Rural Bonavista — api/disponibilitat.js
+// Versió: v1.2 — 28 novembre 2026
+// - Afegit mode de diagnòstic temporal (?debug=1) per veure si els dies
+//   tancats a Booking.com surten a l'iCal.
 // Versió: v1.1 — 28 novembre 2026
 // - Enllaços iCal de Booking.com regenerats per a les 3 suites (el de la
 //   Suite 1 donava HTTP 400).
@@ -69,7 +72,45 @@ function parseBlockedDates(icsText) {
   return dates;
 }
 
+// DIAGNÒSTIC TEMPORAL (obre /api/disponibilitat?debug=1): llista, per cada
+// enllaç, els esdeveniments de l'iCal (inici, fi i un resum curt) per veure
+// si els dies tancats hi surten. Només es mostra el resum si és una paraula
+// "tècnica" (closed/reserved/blocked...); qualsevol altre text (que podria
+// ser un nom de client) s'amaga. Es pot eliminar un cop resolt.
+async function diagnostic() {
+  const out = {};
+  await Promise.all(
+    Object.entries(FEEDS).flatMap(([suite, fonts]) =>
+      fonts.map(async ({ portal, url }) => {
+        const clau = `${suite} · ${portal}`;
+        try {
+          const r = await fetch(url);
+          const text = await r.text();
+          const events = text.split("BEGIN:VEVENT").slice(1).map((ev) => {
+            const g = (re) => (ev.match(re) || [])[1] || "—";
+            const sum = g(/SUMMARY[^:\r\n]*:([^\r\n]*)/);
+            return {
+              inici: g(/DTSTART[^:\r\n]*:([^\r\n]*)/),
+              fi: g(/DTEND[^:\r\n]*:([^\r\n]*)/),
+              resum: /closed|not available|reserved|blocked|booked/i.test(sum) ? sum.slice(0, 40) : "(altre text amagat)",
+            };
+          });
+          out[clau] = { http: r.status, longitud: text.length, esdeveniments: events.length, llista: events.slice(0, 60) };
+        } catch (err) {
+          out[clau] = { error: err.message };
+        }
+      })
+    )
+  );
+  return out;
+}
+
 export default async function handler(req, res) {
+  if (req.query && req.query.debug === "1") {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).json(await diagnostic());
+    return;
+  }
   const blocked = {};
   const errors = [];
 
