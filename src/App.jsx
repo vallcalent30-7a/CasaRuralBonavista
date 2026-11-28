@@ -1,4 +1,15 @@
 // Casa Rural Bonavista — App.jsx
+// Versió: v2.15 — 28 novembre 2026
+// - Calendaris de Reserves i Pack Romàntic: ara s'obren al mes actual (abans
+//   estaven fixats a abril 2026). Si s'hi arriba des del Pack Romàntic amb
+//   una data triada, Reserves s'obre al mes d'aquella data.
+// - Els dies passats ja no es poden seleccionar i no es pot navegar abans
+//   del mes actual (fletxa ‹ desactivada).
+// - Disponibilitat per suite visible al calendari: tres puntets sota cada
+//   dia (un per suite, color fix; ple = lliure, buit = ocupada), llegenda de
+//   colors i, en tocar un dia, detall "Suite 1 lliure · Suite 2 ocupada ·
+//   ...". Només lliure/ocupada (sense indicar portal d'origen ni clients).
+// - Preus sense canvis (decisió expressa).
 // Versió: v2.14 — 14 agost 2026
 // - Disponibilitat real: substituït l'array fictici BLOCKED per la lectura
 //   en directe de /api/disponibilitat (nova funció serverless, fitxer
@@ -582,6 +593,58 @@ function useDisponibilitat() {
   }, [disponibilitat]);
   return { disponibilitat, dispError, carregant: disponibilitat === null, blockedGlobal };
 }
+// ─── Ajudes compartides pels calendaris (Reserves i Pack Romàntic) ──────
+// Data d'avui en format YYYY-MM-DD (hora local, no UTC).
+const avuiKey = () => {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+};
+// Color fix per suite als puntets del calendari.
+const COLOR_SUITE = { "Suite 1": "#5a8a6a", "Suite 2": "#c8943a", "Suite 3": "#8a5a9a" };
+// Tres puntets (un per suite) sota el número del dia: ple = lliure,
+// buit = ocupada. Només es mostren quan ja s'ha carregat la disponibilitat.
+function PuntetsSuites({ k, disponibilitat }) {
+  if (!disponibilitat) return null;
+  return (
+    <div style={{ display: "flex", gap: 2, marginTop: 2 }}>
+      {SUITES.map(su => {
+        const ocupada = (disponibilitat[su.id] || []).includes(k);
+        const c = COLOR_SUITE[su.id] || "#999";
+        return <span key={su.id} style={{ width: 5, height: 5, borderRadius: "50%", boxSizing: "border-box", background: ocupada ? "transparent" : c, border: `1px solid ${ocupada ? "#ccc" : c}` }} />;
+      })}
+    </div>
+  );
+}
+// Llegenda de colors + detall del dia tocat ("12 de desembre: Suite 1 lliure · ...").
+function DetallDisponibilitat({ diaInfo, disponibilitat, mesos }) {
+  if (!disponibilitat) return null;
+  let detall = null;
+  if (diaInfo) {
+    const [, m, d] = diaInfo.split("-");
+    detall = (
+      <div style={{ marginTop: 10, padding: "8px 12px", background: "#fdf8f0", border: "0.5px solid #e8e0d0", borderRadius: 8, fontFamily: "Arial, sans-serif", fontSize: 12, color: "#5a3e28", lineHeight: 1.6 }}>
+        <strong>{Number(d)} de {mesos[Number(m) - 1].toLowerCase()}:</strong>{" "}
+        {SUITES.map((su, i) => {
+          const ocupada = (disponibilitat[su.id] || []).includes(diaInfo);
+          return <span key={su.id}>{i > 0 ? " · " : ""}{nomVisible(su.id)} <span style={{ color: ocupada ? "#a03028" : "#3a7a4a", fontWeight: 600 }}>{ocupada ? "ocupada" : "lliure"}</span></span>;
+        })}
+      </div>
+    );
+  }
+  return (
+    <>
+      <div style={{ marginTop: 10, fontSize: 11, color: "#999", fontFamily: "Arial, sans-serif", display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+        {SUITES.map(su => (
+          <span key={su.id} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+            <span style={{ width: 7, height: 7, borderRadius: "50%", background: COLOR_SUITE[su.id] }} /> {nomVisible(su.id)}
+          </span>
+        ))}
+        <span>(punt ple = lliure · buit = ocupada)</span>
+      </div>
+      {detall}
+    </>
+  );
+}
 // Pack Romàntic: experiència d'1 nit, disponible per a les 3 suites, preu
 // combinat (tarifa base + PACK_ROMANTIC_PREU). Es reserva des de la
 // pestanya "Pack Romàntic" (calendari propi, només 1 nit), que reenruta
@@ -590,8 +653,11 @@ function useDisponibilitat() {
 const PACK_ROMANTIC_PREU = 120;
 function ReservesPage({ go, s, NavBar, Footer, packSeed, onConsumSeed }) {
   const { disponibilitat, dispError, carregant, blockedGlobal } = useDisponibilitat();
-  const [any, setAny] = useState(2026);
-  const [mes, setMes] = useState(3);
+  // El calendari s'obre al mes actual (o al de la data triada al Pack Romàntic).
+  const dataObertura = packSeed && packSeed.dataInici ? new Date(packSeed.dataInici + "T00:00:00") : new Date();
+  const [any, setAny] = useState(dataObertura.getFullYear());
+  const [mes, setMes] = useState(dataObertura.getMonth());
+  const [diaInfo, setDiaInfo] = useState(null);
   const [dataInici, setDataInici] = useState(packSeed ? packSeed.dataInici : null);
   const [dataFi, setDataFi] = useState(packSeed ? packSeed.dataFi : null);
   const [avisRang, setAvisRang] = useState("");
@@ -668,9 +734,12 @@ function ReservesPage({ go, s, NavBar, Footer, packSeed, onConsumSeed }) {
   };
   // Selecció per rang: 1r clic = data d'entrada, 2n clic = data de sortida.
   // Un 3r clic (quan ja hi ha un rang complet) comença una nova selecció.
+  const esPassat = (k) => k < avuiKey();
+  const esMesActual = `${any}-${String(mes + 1).padStart(2, "0")}` <= avuiKey().slice(0, 7);
   const toggleDia = (d) => {
     const k = toKey(d);
-    if (blockedGlobal.includes(k)) return;
+    setDiaInfo(k);
+    if (blockedGlobal.includes(k) || esPassat(k)) return;
     setAvisRang("");
     if (!dataInici) {
       setDataInici(k);
@@ -747,22 +816,23 @@ function ReservesPage({ go, s, NavBar, Footer, packSeed, onConsumSeed }) {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24 }}>
             <div style={{ background: "#fff", border: "0.5px solid #e0dbd0", borderRadius: 12, padding: "1.5rem" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                <button onClick={() => { if (mes === 0) { setMes(11); setAny(y => y - 1); } else setMes(m => m - 1); setDataInici(null); setDataFi(null); setAvisRang(""); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "#5a3e28" }}>‹</button>
+                <button disabled={esMesActual} onClick={() => { if (esMesActual) return; if (mes === 0) { setMes(11); setAny(y => y - 1); } else setMes(m => m - 1); setDataInici(null); setDataFi(null); setAvisRang(""); setDiaInfo(null); }} style={{ background: "none", border: "none", cursor: esMesActual ? "default" : "pointer", fontSize: 20, color: esMesActual ? "#ddd" : "#5a3e28" }}>‹</button>
                 <span style={{ fontFamily: "Georgia, serif", fontSize: 16, fontWeight: 500 }}>{mesos[mes]} {any}</span>
-                <button onClick={() => { if (mes === 11) { setMes(0); setAny(y => y + 1); } else setMes(m => m + 1); setDataInici(null); setDataFi(null); setAvisRang(""); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "#5a3e28" }}>›</button>
+                <button onClick={() => { if (mes === 11) { setMes(0); setAny(y => y + 1); } else setMes(m => m + 1); setDataInici(null); setDataFi(null); setAvisRang(""); setDiaInfo(null); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "#5a3e28" }}>›</button>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 3 }}>
                 {["Dl", "Dt", "Dc", "Dj", "Dv", "Ds", "Dg"].map(d => <div key={d} style={{ textAlign: "center", fontSize: 11, color: "#999", padding: "4px 0", fontFamily: "Arial, sans-serif" }}>{d}</div>)}
                 {Array(primer).fill(null).map((_, i) => <div key={"e" + i} />)}
                 {Array(dies).fill(null).map((_, i) => {
                   const k = toKey(i + 1);
-                  const blocked = blockedGlobal.includes(k);
+                  const blocked = blockedGlobal.includes(k) || esPassat(k);
                   const isInici = k === dataInici;
                   const isFi = k === dataFi;
                   const isEnRang = Boolean(dataInici && dataFi && k > dataInici && k < dataFi);
                   return (
-                    <div key={i} onClick={() => toggleDia(i + 1)} style={{ aspectRatio: "1", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 6, fontSize: 13, cursor: blocked ? "not-allowed" : "pointer", background: blocked ? "#f0ece6" : (isInici || isFi) ? "#5a3e28" : isEnRang ? "#e0d0b8" : "transparent", color: blocked ? "#ccc" : (isInici || isFi) ? "#fff" : isEnRang ? "#5a3e28" : "#2c2a25", fontWeight: (isInici || isFi) ? 600 : 400, fontFamily: "Arial, sans-serif" }}>
+                    <div key={i} onClick={() => toggleDia(i + 1)} style={{ aspectRatio: "1", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", borderRadius: 6, fontSize: 13, cursor: blocked ? "not-allowed" : "pointer", background: blocked ? "#f0ece6" : (isInici || isFi) ? "#5a3e28" : isEnRang ? "#e0d0b8" : "transparent", color: blocked ? "#ccc" : (isInici || isFi) ? "#fff" : isEnRang ? "#5a3e28" : "#2c2a25", fontWeight: (isInici || isFi) ? 600 : 400, fontFamily: "Arial, sans-serif" }}>
                       {i + 1}
+                      {!esPassat(k) && <PuntetsSuites k={k} disponibilitat={disponibilitat} />}
                     </div>
                   );
                 })}
@@ -772,6 +842,7 @@ function ReservesPage({ go, s, NavBar, Footer, packSeed, onConsumSeed }) {
                 <span style={{ color: "#5a3e28" }}>■ Entrada / Sortida</span>
                 <span style={{ color: "#c8a878" }}>■ Nits incloses</span>
               </div>
+              <DetallDisponibilitat diaInfo={diaInfo} disponibilitat={disponibilitat} mesos={mesos} />
               {carregant && (
                 <div style={{ marginTop: 10, fontFamily: "Arial, sans-serif", fontSize: 12, color: "#9a8060" }}>Carregant disponibilitat real...</div>
               )}
@@ -921,9 +992,10 @@ function ReservesPage({ go, s, NavBar, Footer, packSeed, onConsumSeed }) {
 // triar un dia si l'endemà ja està bloquejat. En confirmar, es reenruta
 // cap al pas "2. Suite" de Reserves via onIniciarReserva (packSeed).
 function PackRomanticPage({ go, s, NavBar, Footer, BackBtn, onIniciarReserva }) {
-  const { dispError, carregant, blockedGlobal } = useDisponibilitat();
-  const [any, setAny] = useState(2026);
-  const [mes, setMes] = useState(3);
+  const { disponibilitat, dispError, carregant, blockedGlobal } = useDisponibilitat();
+  const [any, setAny] = useState(() => new Date().getFullYear());
+  const [mes, setMes] = useState(() => new Date().getMonth());
+  const [diaInfo, setDiaInfo] = useState(null);
   const [dataInici, setDataInici] = useState(null);
   const [dataFi, setDataFi] = useState(null);
   const [avis, setAvis] = useState("");
@@ -931,9 +1003,12 @@ function PackRomanticPage({ go, s, NavBar, Footer, BackBtn, onIniciarReserva }) 
   const dies = new Date(any, mes + 1, 0).getDate();
   const primer = (new Date(any, mes, 1).getDay() + 6) % 7;
   const toKey = (d) => `${any}-${String(mes + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const esPassat = (k) => k < avuiKey();
+  const esMesActual = `${any}-${String(mes + 1).padStart(2, "0")}` <= avuiKey().slice(0, 7);
   const toggleDia = (d) => {
     const k = toKey(d);
-    if (blockedGlobal.includes(k)) return;
+    setDiaInfo(k);
+    if (blockedGlobal.includes(k) || esPassat(k)) return;
     const seguent = new Date(k);
     seguent.setDate(seguent.getDate() + 1);
     const kSeguent = seguent.toISOString().slice(0, 10);
@@ -987,21 +1062,22 @@ function PackRomanticPage({ go, s, NavBar, Footer, BackBtn, onIniciarReserva }) 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24 }}>
           <div style={{ background: "#fff", border: "0.5px solid #e0dbd0", borderRadius: 12, padding: "1.5rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <button onClick={() => { if (mes === 0) { setMes(11); setAny(y => y - 1); } else setMes(m => m - 1); setDataInici(null); setDataFi(null); setAvis(""); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "#5a3e28" }}>‹</button>
+              <button disabled={esMesActual} onClick={() => { if (esMesActual) return; if (mes === 0) { setMes(11); setAny(y => y - 1); } else setMes(m => m - 1); setDataInici(null); setDataFi(null); setAvis(""); setDiaInfo(null); }} style={{ background: "none", border: "none", cursor: esMesActual ? "default" : "pointer", fontSize: 20, color: esMesActual ? "#ddd" : "#5a3e28" }}>‹</button>
               <span style={{ fontFamily: "Georgia, serif", fontSize: 16, fontWeight: 500 }}>{mesos[mes]} {any}</span>
-              <button onClick={() => { if (mes === 11) { setMes(0); setAny(y => y + 1); } else setMes(m => m + 1); setDataInici(null); setDataFi(null); setAvis(""); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "#5a3e28" }}>›</button>
+              <button onClick={() => { if (mes === 11) { setMes(0); setAny(y => y + 1); } else setMes(m => m + 1); setDataInici(null); setDataFi(null); setAvis(""); setDiaInfo(null); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "#5a3e28" }}>›</button>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 3 }}>
               {["Dl", "Dt", "Dc", "Dj", "Dv", "Ds", "Dg"].map(d => <div key={d} style={{ textAlign: "center", fontSize: 11, color: "#999", padding: "4px 0", fontFamily: "Arial, sans-serif" }}>{d}</div>)}
               {Array(primer).fill(null).map((_, i) => <div key={"e" + i} />)}
               {Array(dies).fill(null).map((_, i) => {
                 const k = toKey(i + 1);
-                const blocked = blockedGlobal.includes(k);
+                const blocked = blockedGlobal.includes(k) || esPassat(k);
                 const isInici = k === dataInici;
                 const isFi = k === dataFi;
                 return (
-                  <div key={i} onClick={() => toggleDia(i + 1)} style={{ aspectRatio: "1", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 6, fontSize: 13, cursor: blocked ? "not-allowed" : "pointer", background: blocked ? "#f0ece6" : (isInici || isFi) ? "#5a3e28" : "transparent", color: blocked ? "#ccc" : (isInici || isFi) ? "#fff" : "#2c2a25", fontWeight: (isInici || isFi) ? 600 : 400, fontFamily: "Arial, sans-serif" }}>
+                  <div key={i} onClick={() => toggleDia(i + 1)} style={{ aspectRatio: "1", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", borderRadius: 6, fontSize: 13, cursor: blocked ? "not-allowed" : "pointer", background: blocked ? "#f0ece6" : (isInici || isFi) ? "#5a3e28" : "transparent", color: blocked ? "#ccc" : (isInici || isFi) ? "#fff" : "#2c2a25", fontWeight: (isInici || isFi) ? 600 : 400, fontFamily: "Arial, sans-serif" }}>
                     {i + 1}
+                    {!esPassat(k) && <PuntetsSuites k={k} disponibilitat={disponibilitat} />}
                   </div>
                 );
               })}
@@ -1010,6 +1086,7 @@ function PackRomanticPage({ go, s, NavBar, Footer, BackBtn, onIniciarReserva }) 
               <span>■ <span style={{ color: "#ccc" }}>No disponible</span></span>
               <span style={{ color: "#5a3e28" }}>■ Entrada / Sortida</span>
             </div>
+            <DetallDisponibilitat diaInfo={diaInfo} disponibilitat={disponibilitat} mesos={mesos} />
             {carregant && (
               <div style={{ marginTop: 10, fontFamily: "Arial, sans-serif", fontSize: 12, color: "#9a8060" }}>Carregant disponibilitat real...</div>
             )}
