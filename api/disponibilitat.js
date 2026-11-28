@@ -1,4 +1,7 @@
 // Casa Rural Bonavista — api/disponibilitat.js
+// Versió: v1.1 — 28 novembre 2026
+// - Enllaços iCal de Booking.com regenerats per a les 3 suites (el de la
+//   Suite 1 donava HTTP 400).
 // Versió: v1.0 — 14 agost 2026
 // Funció serverless de Vercel que llegeix els calendaris iCal (.ics) reals
 // de Booking.com i EscapadaRural per a cada suite, els combina, i retorna
@@ -25,15 +28,15 @@
 // enllaços si mai es regeneren des de Booking.com o EscapadaRural.
 const FEEDS = {
   "Suite 1": [
-    { portal: "Booking.com", url: "https://ical.booking.com/v1/export?t=0e09ab4b-9f8e-4daf-8d3b-2a9e3299d927" },
+    { portal: "Booking.com", url: "https://ical.booking.com/v1/export?t=09363f1e-b0a5-4f44-b05c-11f94e2c6bfc" },
     { portal: "EscapadaRural", url: "https://static.escapadarural.com/ical-export/calendar-6a842a4ccccab.ics" },
   ],
   "Suite 2": [
-    { portal: "Booking.com", url: "https://ical.booking.com/v1/export?t=9cf45dc6-7cb1-48b0-984d-ec139c75c559" },
+    { portal: "Booking.com", url: "https://ical.booking.com/v1/export?t=d571be67-8e42-422e-8e7c-ffd7ddaee02f" },
     { portal: "EscapadaRural", url: "https://static.escapadarural.com/ical-export/calendar-6a842a640b8cc.ics" },
   ],
   "Suite 3": [
-    { portal: "Booking.com", url: "https://ical.booking.com/v1/export?t=57a1a8f0-8407-44f1-81c9-74b056a8ed45" },
+    { portal: "Booking.com", url: "https://ical.booking.com/v1/export?t=374c1829-fd8a-420f-a842-ad2593b693e2" },
     { portal: "EscapadaRural", url: "https://static.escapadarural.com/ical-export/calendar-6a842afc61a5e.ics" },
   ],
 };
