@@ -1,4 +1,12 @@
 // Casa Rural Bonavista — App.jsx
+// Versió: v2.16 — 1 desembre 2026
+// - Eliminat el calendari de disponibilitat i el formulari de reserva en
+//   línia. Reserves i Pack Romàntic ara només mostren tarifes, condicions i
+//   un botó per trucar al +34 695 842 727 (tel:). Eliminats el hook
+//   useDisponibilitat, els ajudants del calendari i la llavor packSeed.
+// - Contacte: el text de reserves ara indica trucar al telèfon.
+// - Fitxers api/disponibilitat.js i api/reserva.js ja no s'utilitzen (es
+//   poden esborrar del repositori; no cal cap altre canvi).
 // Versió: v2.15 — 28 novembre 2026
 // - Calendaris de Reserves i Pack Romàntic: ara s'obren al mes actual (abans
 //   estaven fixats a abril 2026). Si s'hi arriba des del Pack Romàntic amb
@@ -252,7 +260,7 @@
 // plural "persona/persones". v1.1 va introduir la selecció de dates per
 // rang a Reserves. v1.0 va corregir el formulari de Contacte (enviament
 // mailto, honeypot, validació d'email).
-import { useState, useEffect, useMemo, Component } from "react";
+import { useState, useEffect, Component } from "react";
 // Xarxa de seguretat: si qualsevol pàgina llança un error durant el render,
 // React buida tot #root per defecte (sense menú ni contingut — pantalla en blanc).
 // Aquest ErrorBoundary intercepta l'error i el mostra en pantalla, per poder
@@ -500,7 +508,7 @@ function ContactePage({ go, s, NavBar, Footer, BackBtn }) {
             ))}
             <div style={{ marginTop: 24, background: "#f0ebe2", borderRadius: 12, padding: "1rem 1.25rem" }}>
               <p style={{ fontFamily: "Arial, sans-serif", fontSize: 13, color: "#7a5a3a", margin: 0, lineHeight: 1.7 }}>
-                Per a sol·licituds de reserva, utilitza el formulari de <span style={{ color: "#5a3e28", fontWeight: 600, cursor: "pointer" }} onClick={() => go("Reserves")}>Reserves</span> per obtenir disponibilitat i preu en temps real.
+                Per reservar, truca'ns directament al <a href="tel:+34695842727" style={{ color: "#5a3e28", fontWeight: 600, textDecoration: "none" }}>+34 695 842 727</a>.
               </p>
             </div>
           </div>
@@ -558,212 +566,12 @@ const TARIFES = {
   "Suite 2": { preu: 127, extra: 0 },
   "Suite 3": { preu: 182, extra: 40 },
 };
-// La disponibilitat ja no és fictícia: es llegeix de /api/disponibilitat
-// (calendaris reals de Booking.com + EscapadaRural, per suite). Vegeu
-// useDisponibilitat() més avall.
-// Retorna nits en format YYYY-MM-DD de l'interval [inici, fi).
-const nitsEntreDates = (inici, fi) => {
-  const out = [];
-  let d = new Date(inici + "T00:00:00Z");
-  const end = new Date(fi + "T00:00:00Z");
-  while (d < end) {
-    out.push(d.toISOString().slice(0, 10));
-    d.setUTCDate(d.getUTCDate() + 1);
-  }
-  return out;
-};
-// Hook compartit per Reserves i Pack Romàntic: carrega la disponibilitat
-// real un cop en muntar el component.
-function useDisponibilitat() {
-  const [disponibilitat, setDisponibilitat] = useState(null); // null = carregant
-  const [dispError, setDispError] = useState(false);
-  useEffect(() => {
-    fetch("/api/disponibilitat")
-      .then(r => r.json())
-      .then(data => setDisponibilitat(data && data.blocked ? data.blocked : {}))
-      .catch(() => { setDisponibilitat({}); setDispError(true); });
-  }, []);
-  // Un dia es considera "no disponible per a tothom" (calendari inicial,
-  // abans de triar suite) només si les 3 suites estan ocupades aquell dia.
-  const blockedGlobal = useMemo(() => {
-    if (!disponibilitat) return [];
-    const perSuite = SUITES.map(su => new Set(disponibilitat[su.id] || []));
-    const totes = new Set(perSuite.flatMap(s => Array.from(s)));
-    return Array.from(totes).filter(d => perSuite.every(s => s.has(d)));
-  }, [disponibilitat]);
-  return { disponibilitat, dispError, carregant: disponibilitat === null, blockedGlobal };
-}
-// ─── Ajudes compartides pels calendaris (Reserves i Pack Romàntic) ──────
-// Data d'avui en format YYYY-MM-DD (hora local, no UTC).
-const avuiKey = () => {
-  const n = new Date();
-  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
-};
-// Marca un únic puntet taronja sota el número del dia quan només queda UNA
-// suite lliure (sense dir quina). Els dies amb totes les suites ocupades ja
-// es veuen en vermellós i no seleccionables (vegeu el fons de cada dia).
-function PuntetsSuites({ k, disponibilitat }) {
-  if (!disponibilitat) return null;
-  const lliures = SUITES.filter(su => !(disponibilitat[su.id] || []).includes(k)).length;
-  if (lliures !== 1) return null;
-  return <div style={{ width: 5, height: 5, borderRadius: "50%", background: "#d4822a", marginTop: 2 }} />;
-}
-// Llegenda del calendari (només quan ja s'ha carregat la disponibilitat).
-function DetallDisponibilitat({ disponibilitat }) {
-  if (!disponibilitat) return null;
-  return (
-    <div style={{ marginTop: 10, fontSize: 11, color: "#999", fontFamily: "Arial, sans-serif", display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-        <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#d4822a" }} /> Només queda 1 suite lliure
-      </span>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-        <span style={{ width: 10, height: 10, borderRadius: 3, background: "#f6e4e0" }} /> Tot ocupat
-      </span>
-    </div>
-  );
-}
+// Les reserves es gestionen per telèfon: ja no hi ha calendari ni formulari
+// en línia. Aquesta pàgina mostra les tarifes i el telèfon de contacte.
 // Pack Romàntic: experiència d'1 nit, disponible per a les 3 suites, preu
-// combinat (tarifa base + PACK_ROMANTIC_PREU). Es reserva des de la
-// pestanya "Pack Romàntic" (calendari propi, només 1 nit), que reenruta
-// cap al pas "2. Suite" de Reserves ja amb el mode Pack Romàntic actiu.
-// Mai se sopa al balcó.
+// combinat (tarifa base + PACK_ROMANTIC_PREU). Mai se sopa al balcó.
 const PACK_ROMANTIC_PREU = 120;
-function ReservesPage({ go, s, NavBar, Footer, packSeed, onConsumSeed }) {
-  const { disponibilitat, dispError, carregant, blockedGlobal } = useDisponibilitat();
-  // El calendari s'obre al mes actual (o al de la data triada al Pack Romàntic).
-  const dataObertura = packSeed && packSeed.dataInici ? new Date(packSeed.dataInici + "T00:00:00") : new Date();
-  const [any, setAny] = useState(dataObertura.getFullYear());
-  const [mes, setMes] = useState(dataObertura.getMonth());
-  const [dataInici, setDataInici] = useState(packSeed ? packSeed.dataInici : null);
-  const [dataFi, setDataFi] = useState(packSeed ? packSeed.dataFi : null);
-  const [avisRang, setAvisRang] = useState("");
-  const [suiteEsc, setSuiteEsc] = useState(null);
-  const [pax, setPax] = useState(2);
-  const [step, setStep] = useState(packSeed ? 2 : 1);
-  const [form, setForm] = useState({ nom: "", email: "", tel: "", notes: "", consent: false });
-  const [enviat, setEnviat] = useState(false);
-  const [enviantReserva, setEnviantReserva] = useState(false);
-  const [errorEnviamentReserva, setErrorEnviamentReserva] = useState("");
-  const [intentValidarReserva, setIntentValidarReserva] = useState(false);
-  const [packRomantic, setPackRomantic] = useState(Boolean(packSeed));
-  // Consumeix la llavor de Pack Romàntic un sol cop, en muntar el component,
-  // perquè una visita posterior a Reserves (sense passar per la pestanya
-  // Pack Romàntic) no torni a activar el mode per error.
-  useEffect(() => {
-    if (packSeed && onConsumSeed) onConsumSeed();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const rEmailValid = EMAIL_RE.test(form.email.trim());
-  const rValid = Boolean(form.nom.trim() && rEmailValid && form.consent);
-  const rErrors = [];
-  if (intentValidarReserva && !enviat) {
-    if (!form.nom.trim()) rErrors.push("Falta el nom.");
-    if (!form.email.trim()) rErrors.push("Falta el correu electrònic.");
-    else if (!rEmailValid) rErrors.push("El correu electrònic no té un format vàlid.");
-    if (!form.consent) rErrors.push("Cal acceptar la Política de Privacitat per continuar.");
-  }
-  const enviarReserva = async () => {
-    setIntentValidarReserva(true);
-    setErrorEnviamentReserva("");
-    if (!rValid) return;
-    setEnviantReserva(true);
-    try {
-      const resp = await fetch("/api/reserva", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          suite: suiteEsc,
-          nits,
-          dataInici,
-          dataFi,
-          pax,
-          preuTotal,
-          packRomantic,
-          nitPack: packRomantic ? dataInici : null,
-          nom: form.nom,
-          email: form.email,
-          tel: form.tel,
-          notes: form.notes,
-        }),
-      });
-      if (!resp.ok) throw new Error("send-failed");
-      setEnviat(true);
-    } catch (err) {
-      setErrorEnviamentReserva("No s'ha pogut enviar la sol·licitud. Torna-ho a provar en uns segons o escriu-nos directament a contacta@casaruralbonavista.cat.");
-    } finally {
-      setEnviantReserva(false);
-    }
-  };
-  const mesos = ["Gener", "Febrer", "Març", "Abril", "Maig", "Juny", "Juliol", "Agost", "Setembre", "Octubre", "Novembre", "Desembre"];
-  const dies = new Date(any, mes + 1, 0).getDate();
-  const primer = (new Date(any, mes, 1).getDay() + 6) % 7;
-  const toKey = (d) => `${any}-${String(mes + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-  // Comprova si hi ha algun dia bloquejat estrictament entre dues dates del mateix mes.
-  const rangConteBloquejats = (keyA, keyB) => {
-    const diaA = Number(keyA.slice(-2));
-    const diaB = Number(keyB.slice(-2));
-    const lo = Math.min(diaA, diaB), hi = Math.max(diaA, diaB);
-    for (let d = lo + 1; d < hi; d++) {
-      if (blockedGlobal.includes(toKey(d))) return true;
-    }
-    return false;
-  };
-  // Selecció per rang: 1r clic = data d'entrada, 2n clic = data de sortida.
-  // Un 3r clic (quan ja hi ha un rang complet) comença una nova selecció.
-  const esPassat = (k) => k < avuiKey();
-  const esMesActual = `${any}-${String(mes + 1).padStart(2, "0")}` <= avuiKey().slice(0, 7);
-  const toggleDia = (d) => {
-    const k = toKey(d);
-    if (blockedGlobal.includes(k) || esPassat(k)) return;
-    setAvisRang("");
-    if (!dataInici) {
-      setDataInici(k);
-      setDataFi(null);
-      setSuiteEsc(null);
-      return;
-    }
-    if (!dataFi) {
-      if (k === dataInici) {
-        setDataInici(null);
-        return;
-      }
-      const inici = k < dataInici ? k : dataInici;
-      const fi = k < dataInici ? dataInici : k;
-      if (rangConteBloquejats(inici, fi)) {
-        setAvisRang("Hi ha dies no disponibles dins del rang seleccionat. Tria altres dates.");
-        return;
-      }
-      setDataInici(inici);
-      setDataFi(fi);
-      setSuiteEsc(null);
-      return;
-    }
-    setDataInici(k);
-    setDataFi(null);
-    setSuiteEsc(null);
-  };
-  const nits = (dataInici && dataFi) ? Math.round((new Date(dataFi) - new Date(dataInici)) / 86400000) : 0;
-  const calcPreu = (suite) => {
-    const t = TARIFES[suite];
-    const base = t.preu * nits;
-    const extra = (suite === "Suite 3" && pax > 2) ? t.extra * (pax - 2) * nits : 0;
-    return base + extra;
-  };
-  const formatData = (key) => {
-    const [, m, d] = key.split("-");
-    return `${d} ${mesos[Number(m) - 1]}`;
-  };
-  const preuTotal = suiteEsc ? calcPreu(suiteEsc) + (packRomantic ? PACK_ROMANTIC_PREU : 0) : 0;
-  // Una suite només es mostra al pas 2 si té capacitat suficient I si cap
-  // de les nits seleccionades està ocupada per a aquella suite en concret
-  // (disponibilitat real, no la global). Si encara no s'ha carregat la
-  // disponibilitat, no es filtra per no amagar suites per error.
-  const suiteTeDisponibilitat = (suiteId) => {
-    if (!dataInici || !dataFi || !disponibilitat) return true;
-    const blockedSuite = disponibilitat[suiteId] || [];
-    return !nitsEntreDates(dataInici, dataFi).some(k => blockedSuite.includes(k));
-  };
-  const suitesDisp = SUITES.filter(su => su.capacitat >= pax && suiteTeDisponibilitat(su.id)).map(su => su.id);
+function ReservesPage({ go, s, NavBar, Footer }) {
   return (
     <div style={s.wrap}>
       <NavBar />
@@ -771,7 +579,7 @@ function ReservesPage({ go, s, NavBar, Footer, packSeed, onConsumSeed }) {
         <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.2)" }} />
         <div style={{ position: "relative", zIndex: 2 }}>
           <h1 style={{ fontFamily: "Georgia, serif", fontSize: 36, color: "#fff", margin: 0 }}>Reserves</h1>
-          <p style={{ fontFamily: "Arial, sans-serif", fontSize: 14, color: "#f0e8d8", margin: "4px 0 0" }}>Selecciona dates, suite i completa la sol·licitud</p>
+          <p style={{ fontFamily: "Arial, sans-serif", fontSize: 14, color: "#f0e8d8", margin: "4px 0 0" }}>Reserva trucant-nos directament</p>
         </div>
         <div style={{ position: "absolute", bottom: 0, left: 0, right: 0 }}>
           <svg viewBox="0 0 1440 40" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" style={{ display: "block", width: "100%", height: 40 }}>
@@ -779,181 +587,31 @@ function ReservesPage({ go, s, NavBar, Footer, packSeed, onConsumSeed }) {
           </svg>
         </div>
       </div>
-      <div style={{ maxWidth: 900, margin: "0 auto", padding: "2rem" }}>
-        <div style={{ display: "flex", gap: 0, marginBottom: 32 }}>
-          {["Dates", "Suite", "Sol·licitud"].map((st, i) => (
-            <div key={st} style={{ flex: 1, textAlign: "center", padding: "10px", background: step === i + 1 ? "#5a3e28" : step > i + 1 ? "#f0ebe2" : "#fff", border: "0.5px solid #e0dbd0", fontFamily: "Arial, sans-serif", fontSize: 13, fontWeight: step === i + 1 ? 600 : 400, color: step === i + 1 ? "#fff" : step > i + 1 ? "#5a3e28" : "#999", borderRadius: i === 0 ? "8px 0 0 8px" : i === 2 ? "0 8px 8px 0" : 0 }}>
-              {i + 1}. {st} {step > i + 1 ? "✓" : ""}
+      <div style={{ maxWidth: 700, margin: "0 auto", padding: "2rem" }}>
+        <div style={{ background: "#fff", border: "0.5px solid #e0dbd0", borderRadius: 12, padding: "2rem 1.5rem", textAlign: "center", marginBottom: 24 }}>
+          <p style={{ fontFamily: "Arial, sans-serif", fontSize: 15, color: "#666", lineHeight: 1.8, margin: "0 0 20px" }}>
+            Per reservar, comprovar disponibilitat o resoldre qualsevol dubte, truca'ns directament al telèfon.
+          </p>
+          <a href="tel:+34695842727" style={{ display: "inline-block", background: "#5a3e28", color: "#fff", textDecoration: "none", padding: "14px 36px", borderRadius: 8, fontFamily: "Arial, sans-serif", fontSize: 16, fontWeight: 600 }}>📞 Truca al +34 695 842 727</a>
+        </div>
+        <div style={{ background: "#f0ebe2", borderRadius: 12, padding: "1.5rem", marginBottom: 16 }}>
+          <h3 style={{ fontFamily: "Georgia, serif", fontSize: 16, fontWeight: 500, color: "#3a2a18", marginTop: 0 }}>Tarifes</h3>
+          {Object.entries(TARIFES).map(([suite, t]) => (
+            <div key={suite} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "0.5px solid #e0dbd0", fontFamily: "Arial, sans-serif", fontSize: 13 }}>
+              <span style={{ color: "#666" }}>{nomVisible(suite)}</span>
+              <span style={{ fontWeight: 600, color: "#5a3e28" }}>{t.preu}€<span style={{ fontWeight: 400, color: "#999" }}>/nit</span>{suite === "Suite 3" ? <span style={{ color: "#aaa", fontSize: 11 }}> [2 persones] +{t.extra}€/pax extra</span> : ""}</span>
             </div>
           ))}
         </div>
-        {step === 1 && (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24 }}>
-            <div style={{ background: "#fff", border: "0.5px solid #e0dbd0", borderRadius: 12, padding: "1.5rem" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                <button disabled={esMesActual} onClick={() => { if (esMesActual) return; if (mes === 0) { setMes(11); setAny(y => y - 1); } else setMes(m => m - 1); setDataInici(null); setDataFi(null); setAvisRang(""); }} style={{ background: "none", border: "none", cursor: esMesActual ? "default" : "pointer", fontSize: 20, color: esMesActual ? "#ddd" : "#5a3e28" }}>‹</button>
-                <span style={{ fontFamily: "Georgia, serif", fontSize: 16, fontWeight: 500 }}>{mesos[mes]} {any}</span>
-                <button onClick={() => { if (mes === 11) { setMes(0); setAny(y => y + 1); } else setMes(m => m + 1); setDataInici(null); setDataFi(null); setAvisRang(""); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "#5a3e28" }}>›</button>
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 3 }}>
-                {["Dl", "Dt", "Dc", "Dj", "Dv", "Ds", "Dg"].map(d => <div key={d} style={{ textAlign: "center", fontSize: 11, color: "#999", padding: "4px 0", fontFamily: "Arial, sans-serif" }}>{d}</div>)}
-                {Array(primer).fill(null).map((_, i) => <div key={"e" + i} />)}
-                {Array(dies).fill(null).map((_, i) => {
-                  const k = toKey(i + 1);
-                  const blocked = blockedGlobal.includes(k) || esPassat(k);
-                  const isInici = k === dataInici;
-                  const isFi = k === dataFi;
-                  const isEnRang = Boolean(dataInici && dataFi && k > dataInici && k < dataFi);
-                  return (
-                    <div key={i} onClick={() => toggleDia(i + 1)} style={{ aspectRatio: "1", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", borderRadius: 6, fontSize: 13, cursor: blocked ? "not-allowed" : "pointer", background: blocked ? (blockedGlobal.includes(k) && !esPassat(k) ? "#f6e4e0" : "#f0ece6") : (isInici || isFi) ? "#5a3e28" : isEnRang ? "#e0d0b8" : "transparent", color: blocked ? "#ccc" : (isInici || isFi) ? "#fff" : isEnRang ? "#5a3e28" : "#2c2a25", fontWeight: (isInici || isFi) ? 600 : 400, fontFamily: "Arial, sans-serif" }}>
-                      {i + 1}
-                      {!esPassat(k) && <PuntetsSuites k={k} disponibilitat={disponibilitat} />}
-                    </div>
-                  );
-                })}
-              </div>
-              <div style={{ marginTop: 12, fontSize: 12, color: "#aaa", fontFamily: "Arial, sans-serif", display: "flex", gap: 16, flexWrap: "wrap" }}>
-                <span>■ <span style={{ color: "#ccc" }}>No disponible</span></span>
-                <span style={{ color: "#5a3e28" }}>■ Entrada / Sortida</span>
-                <span style={{ color: "#c8a878" }}>■ Nits incloses</span>
-              </div>
-              <DetallDisponibilitat disponibilitat={disponibilitat} />
-              {carregant && (
-                <div style={{ marginTop: 10, fontFamily: "Arial, sans-serif", fontSize: 12, color: "#9a8060" }}>Carregant disponibilitat real...</div>
-              )}
-              {dispError && (
-                <div style={{ marginTop: 10, padding: "8px 12px", background: "#fdf3e3", border: "0.5px solid #e8d0a0", borderRadius: 8, fontFamily: "Arial, sans-serif", fontSize: 12, color: "#8a6a20" }}>
-                  No s'ha pogut comprovar la disponibilitat en temps real. Confirmarem la reserva per correu un cop rebuda la sol·licitud.
-                </div>
-              )}
-              {avisRang && (
-                <div style={{ marginTop: 10, padding: "8px 12px", background: "#fdeceb", border: "0.5px solid #e8b0aa", borderRadius: 8, fontFamily: "Arial, sans-serif", fontSize: 12, color: "#a03028" }}>
-                  {avisRang}
-                </div>
-              )}
-              <div style={{ marginTop: 10, fontFamily: "Arial, sans-serif", fontSize: 12, color: "#9a8060" }}>
-                {!dataInici && "Selecciona la data d'entrada."}
-                {dataInici && !dataFi && "Data d'entrada seleccionada. Ara selecciona la data de sortida."}
-                {dataInici && dataFi && `Entrada: ${dataInici} · Sortida: ${dataFi}`}
-              </div>
-            </div>
-            <div>
-              <div style={{ background: "#f0ebe2", borderRadius: 12, padding: "1.5rem", marginBottom: 16 }}>
-                <h3 style={{ fontFamily: "Georgia, serif", fontSize: 16, fontWeight: 500, color: "#3a2a18", marginTop: 0 }}>Tarifes</h3>
-                {Object.entries(TARIFES).map(([suite, t]) => (
-                  <div key={suite} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "0.5px solid #e0dbd0", fontFamily: "Arial, sans-serif", fontSize: 13 }}>
-                    <span style={{ color: "#666" }}>{nomVisible(suite)}</span>
-                    <span style={{ fontWeight: 600, color: "#5a3e28" }}>{t.preu}€<span style={{ fontWeight: 400, color: "#999" }}>/nit</span>{suite === "Suite 3" ? <span style={{ color: "#aaa", fontSize: 11 }}> [2 persones] +{t.extra}€/pax extra</span> : ""}</span>
-                  </div>
-                ))}
-              </div>
-              <button onClick={() => go("Pack Romàntic")} style={{ display: "block", width: "100%", textAlign: "left", background: "#fdf8f0", border: "0.5px solid #e8e0d0", borderRadius: 12, padding: "1rem 1.25rem", marginTop: 16, cursor: "pointer", fontFamily: "Arial, sans-serif" }}>
-                <span style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#7a5a3a" }}>💐 Pack Romàntic — una nit especial en parella</span>
-                <span style={{ display: "block", fontSize: 12, color: "#9a8060", marginTop: 4 }}>Descobreix l'experiència exclusiva d'una nit →</span>
-              </button>
-              {nits > 0 && (
-                <div style={{ background: "#fff", border: "0.5px solid #e0dbd0", borderRadius: 12, padding: "1.5rem" }}>
-                  <div style={{ fontFamily: "Arial, sans-serif", fontSize: 14, color: "#666", marginBottom: 12 }}>
-                    <strong style={{ color: "#3a2a18" }}>{nits} nit{nits > 1 ? "s" : ""}</strong> seleccionada{nits > 1 ? "s" : ""}
-                  </div>
-                  <div style={{ marginBottom: 12 }}>
-                    <label style={{ fontFamily: "Arial, sans-serif", fontSize: 13, color: "#666" }}>Nombre de persones</label>
-                    <select value={pax} onChange={e => setPax(Number(e.target.value))} style={{ width: "100%", padding: "8px", border: "0.5px solid #e0dbd0", borderRadius: 8, fontFamily: "Arial, sans-serif", fontSize: 14, marginTop: 4 }}>
-                      {[1, 2, 3, 4].map(n => <option key={n} value={n}>{n} {n > 1 ? "persones" : "persona"}</option>)}
-                    </select>
-                  </div>
-                  <button onClick={() => setStep(2)} style={{ background: "#5a3e28", color: "#fff", border: "none", width: "100%", padding: "12px", borderRadius: 8, fontFamily: "Arial, sans-serif", fontSize: 15, cursor: "pointer", fontWeight: 600 }}>Veure suites disponibles →</button>
-                </div>
-              )}
-              {nits === 0 && <div style={{ background: "#fdf8f0", border: "0.5px solid #e0dbd0", borderRadius: 12, padding: "1.5rem", textAlign: "center", fontFamily: "Arial, sans-serif", fontSize: 14, color: "#aaa" }}>Selecciona les dates d'entrada i sortida al calendari</div>}
-            </div>
-          </div>
-        )}
-        {step === 2 && (
-          <div>
-            <button onClick={() => { setStep(1); setPackRomantic(false); }} style={{ background: "none", border: "none", color: "#5a3e28", cursor: "pointer", fontFamily: "Arial, sans-serif", fontSize: 14, marginBottom: 20, display: "flex", alignItems: "center", gap: 6 }}>← Canviar dates</button>
-            <div style={{ background: "#f0ebe2", borderRadius: 12, padding: "1rem 1.5rem", marginBottom: 24, fontFamily: "Arial, sans-serif", fontSize: 14, color: "#5a3e28" }}>
-              📅 {nits} nit{nits > 1 ? "s" : ""} · {pax} {pax > 1 ? "persones" : "persona"}{packRomantic ? " · 💐 Pack Romàntic" : ""}
-            </div>
-            {suitesDisp.length === 0 && !carregant && (
-              <div style={{ background: "#fdf8f0", border: "0.5px solid #e0dbd0", borderRadius: 12, padding: "1.5rem", textAlign: "center", fontFamily: "Arial, sans-serif", fontSize: 14, color: "#9a6a3a", marginBottom: 20 }}>
-                Cap suite disponible per a les dates i persones seleccionades. Prova amb altres dates o escriu-nos directament.
-              </div>
-            )}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: 20 }}>
-              {suitesDisp.map(suite => {
-                const preu = calcPreu(suite) + (packRomantic ? PACK_ROMANTIC_PREU : 0);
-                const sel = suiteEsc === suite;
-                return (
-                  <div key={suite} onClick={() => setSuiteEsc(suite)} style={{ cursor: "pointer", background: "#fff", border: sel ? "2px solid #5a3e28" : "0.5px solid #e0dbd0", borderRadius: 12, padding: "1.5rem" }}>
-                    <div style={{ fontFamily: "Georgia, serif", fontSize: 18, fontWeight: 600, color: "#3a2a18", marginBottom: 4 }}>{nomVisible(suite)}</div>
-                    <div style={{ fontFamily: "Arial, sans-serif", fontSize: 13, color: "#9a8060", marginBottom: 12 }}>{packRomantic ? "💐 Pack Romàntic inclòs" : suite === "Suite 3" ? "Quàdruple · Balcó privat" : "Doble"}</div>
-                    <div style={{ fontFamily: "Georgia, serif", fontSize: 22, fontWeight: 600, color: "#5a3e28", marginBottom: 4 }}>{preu}€</div>
-                    <div style={{ fontFamily: "Arial, sans-serif", fontSize: 12, color: "#aaa", marginBottom: 12 }}>total {nits} nit{nits > 1 ? "s" : ""}{suite === "Suite 3" && pax > 2 ? ` (incl. ${pax - 2} pax extra)` : ""}</div>
-                    <div style={{ fontFamily: "Arial, sans-serif", fontSize: 12, color: "#5a3e28" }}>✓ Esmorzar inclòs · Estada mín. 2 nits</div>
-                    {sel && <div style={{ marginTop: 12, background: "#5a3e28", color: "#fff", textAlign: "center", padding: "6px", borderRadius: 6, fontFamily: "Arial, sans-serif", fontSize: 13, fontWeight: 600 }}>Seleccionada ✓</div>}
-                  </div>
-                );
-              })}
-            </div>
-            {suiteEsc && (
-              <button onClick={() => setStep(3)} style={{ background: "#5a3e28", color: "#fff", border: "none", width: "100%", padding: "14px", borderRadius: 8, fontFamily: "Arial, sans-serif", fontSize: 15, cursor: "pointer", fontWeight: 600, marginTop: 24 }}>Continuar amb {nomVisible(suiteEsc)} — {calcPreu(suiteEsc) + (packRomantic ? PACK_ROMANTIC_PREU : 0)}€ →</button>
-            )}
-          </div>
-        )}
-        {step === 3 && !enviat && (
-          <div style={{ maxWidth: 560, margin: "0 auto" }}>
-            <button onClick={() => setStep(2)} style={{ background: "none", border: "none", color: "#5a3e28", cursor: "pointer", fontFamily: "Arial, sans-serif", fontSize: 14, marginBottom: 20, display: "flex", alignItems: "center", gap: 6 }}>← Canviar suite</button>
-            <div style={{ background: "#f0ebe2", borderRadius: 12, padding: "1rem 1.5rem", marginBottom: 16, display: "flex", justifyContent: "space-between", fontFamily: "Arial, sans-serif", fontSize: 14 }}>
-              <span style={{ color: "#5a3e28", fontWeight: 600 }}>{nomVisible(suiteEsc)}{packRomantic ? " + Pack Romàntic" : ""}</span>
-              <span style={{ color: "#5a3e28", fontWeight: 600 }}>{preuTotal}€</span>
-            </div>
-            {[["Nom complet", "nom", "text"], ["Email", "email", "email"], ["Telèfon", "tel", "tel"]].map(([lbl, field, type]) => (
-              <div key={field} style={{ marginBottom: 12 }}>
-                <label style={{ fontFamily: "Arial, sans-serif", fontSize: 13, color: "#666", display: "block", marginBottom: 4 }}>{lbl}</label>
-                <input type={type} value={form[field]} onChange={e => setForm({ ...form, [field]: e.target.value })} style={{ width: "100%", padding: "10px 12px", border: "0.5px solid #e0dbd0", borderRadius: 8, fontFamily: "Arial, sans-serif", fontSize: 14, boxSizing: "border-box" }} />
-              </div>
-            ))}
-            <div style={{ marginBottom: 20 }}>
-              <label style={{ fontFamily: "Arial, sans-serif", fontSize: 13, color: "#666", display: "block", marginBottom: 4 }}>Notes o peticions especials</label>
-              <textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} style={{ width: "100%", padding: "10px 12px", border: "0.5px solid #e0dbd0", borderRadius: 8, fontFamily: "Arial, sans-serif", fontSize: 14, minHeight: 80, resize: "vertical", boxSizing: "border-box" }} />
-            </div>
-            <div style={{ background: "#fdf8f0", border: "0.5px solid #e8e0d0", borderRadius: 12, padding: "1rem 1.25rem", marginBottom: 20, fontFamily: "Arial, sans-serif", fontSize: 13, color: "#666", lineHeight: 1.7 }}>
-              <strong style={{ color: "#3a2a18" }}>Política de cancel·lació:</strong> Cancel·lació gratuïta fins a 14 dies abans de l'entrada. Passats els 14 dies, la reserva no és reemborsable.<br />
-              <strong style={{ color: "#3a2a18" }}>Condicions:</strong> Check-in a partir de les 15h. Check-out abans de les 11h. Estada mínima 2 nits.
-            </div>
-            <div style={{ display: "flex", gap: 10, alignItems: "flex-start", marginBottom: 16, padding: "12px", background: "#fdf8f0", borderRadius: 8, border: "0.5px solid #e8e0d0" }}>
-              <input type="checkbox" id="consent-reserva" checked={form.consent} onChange={e => setForm({ ...form, consent: e.target.checked })} style={{ marginTop: 2, flexShrink: 0 }} />
-              <label htmlFor="consent-reserva" style={{ fontFamily: "Arial, sans-serif", fontSize: 12, color: "#666", lineHeight: 1.6, cursor: "pointer" }}>
-                He llegit i accepto la <span style={{ color: "#5a3e28", textDecoration: "underline", cursor: "pointer" }} onClick={() => go("Privacitat")}>Política de Privacitat</span>. Accepto que les meves dades siguin tractades per gestionar aquesta sol·licitud de reserva (Art. 6.1.b RGPD).
-              </label>
-            </div>
-            {rErrors.length > 0 && (
-              <div style={{ marginBottom: 16, padding: "10px 14px", background: "#fdeceb", border: "0.5px solid #e8b0aa", borderRadius: 8 }}>
-                {rErrors.map(e => (
-                  <div key={e} style={{ fontFamily: "Arial, sans-serif", fontSize: 12, color: "#a03028" }}>• {e}</div>
-                ))}
-              </div>
-            )}
-            {errorEnviamentReserva && (
-              <div style={{ marginBottom: 16, padding: "10px 14px", background: "#fdeceb", border: "0.5px solid #e8b0aa", borderRadius: 8, fontFamily: "Arial, sans-serif", fontSize: 12, color: "#a03028" }}>
-                {errorEnviamentReserva}
-              </div>
-            )}
-            <button onClick={enviarReserva} disabled={enviantReserva} aria-disabled={!rValid || enviantReserva} style={{ background: (rValid && !enviantReserva) ? "#5a3e28" : "#ccc", color: "#fff", border: "none", width: "100%", padding: "14px", borderRadius: 8, fontFamily: "Arial, sans-serif", fontSize: 15, cursor: enviantReserva ? "default" : "pointer", fontWeight: 600 }}>{enviantReserva ? "Enviant..." : "Enviar sol·licitud de reserva"}</button>
-          </div>
-        )}
-        {enviat && (
-          <div style={{ textAlign: "center", padding: "3rem 2rem" }}>
-            <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
-            <h2 style={{ fontFamily: "Georgia, serif", fontSize: 24, color: "#3a2a18", fontWeight: 500 }}>Sol·licitud enviada!</h2>
-            <p style={{ fontFamily: "Arial, sans-serif", fontSize: 15, color: "#666", lineHeight: 1.8 }}>
-              Hem rebut la teva sol·licitud per <strong>{nomVisible(suiteEsc)}</strong>{packRomantic ? <> amb <strong>Pack Romàntic</strong> per la nit del <strong>{dataInici ? formatData(dataInici) : ""}</strong></> : ""}.<br />
-              Et contactarem en menys de 24 hores a <strong>{form.email}</strong> per confirmar la reserva i les instruccions de pagament.
-            </p>
-            <button onClick={() => { setStep(1); setDataInici(null); setDataFi(null); setSuiteEsc(null); setEnviat(false); setIntentValidarReserva(false); setErrorEnviamentReserva(""); setForm({ nom: "", email: "", tel: "", notes: "", consent: false }); setPackRomantic(false); go("Inici"); }} style={{ background: "#5a3e28", color: "#fff", border: "none", padding: "12px 32px", borderRadius: 8, fontFamily: "Arial, sans-serif", fontSize: 14, cursor: "pointer", marginTop: 16 }}>Tornar a l'inici</button>
-          </div>
-        )}
+        <button onClick={() => go("Pack Romàntic")} style={{ display: "block", width: "100%", textAlign: "left", background: "#fdf8f0", border: "0.5px solid #e8e0d0", borderRadius: 12, padding: "1rem 1.25rem", marginBottom: 16, cursor: "pointer", fontFamily: "Arial, sans-serif" }}>
+          <span style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#7a5a3a" }}>💐 Pack Romàntic — una nit especial en parella</span>
+          <span style={{ display: "block", fontSize: 12, color: "#9a8060", marginTop: 4 }}>Descobreix l'experiència exclusiva d'una nit →</span>
+        </button>
+        <div style={{ background: "#fdf8f0", border: "0.5px solid #e8e0d0", borderRadius: 12, padding: "1rem 1.25rem", fontFamily: "Arial, sans-serif", fontSize: 13, color: "#666", lineHeight: 1.7 }}>
+          <strong style={{ color: "#3a2a18" }}>Esmorzar inclòs.</strong> Estada mínima 2 nits.<br />
+          <strong style={{ color: "#3a2a18" }}>Política de cancel·lació:</strong> Cancel·lació gratuïta fins a 14 dies abans de l'entrada. Passats els 14 dies, la reserva no és reemborsable.<br />
+          <strong style={{ color: "#3a2a18" }}>Condicions:</strong> Check-in a partir de les 15h. Check-out abans de les 11h.
+        </div>
       </div>
       <Footer />
     </div>
@@ -961,48 +619,8 @@ function ReservesPage({ go, s, NavBar, Footer, packSeed, onConsumSeed }) {
 }
 // ─── MÒDUL: PACK ROMÀNTIC ───────────────────────────────────────────────
 // Component independent, pel mateix motiu que ContactePage/ReservesPage.
-// Calendari amb el mateix format visual que el de Reserves, però només
-// permet triar 1 nit: un sol clic sobre un dia disponible selecciona
-// automàticament aquell dia (entrada) i l'endemà (sortida). No es pot
-// triar un dia si l'endemà ja està bloquejat. En confirmar, es reenruta
-// cap al pas "2. Suite" de Reserves via onIniciarReserva (packSeed).
-function PackRomanticPage({ go, s, NavBar, Footer, BackBtn, onIniciarReserva }) {
-  const { disponibilitat, dispError, carregant, blockedGlobal } = useDisponibilitat();
-  const [any, setAny] = useState(() => new Date().getFullYear());
-  const [mes, setMes] = useState(() => new Date().getMonth());
-  const [dataInici, setDataInici] = useState(null);
-  const [dataFi, setDataFi] = useState(null);
-  const [avis, setAvis] = useState("");
-  const mesos = ["Gener", "Febrer", "Març", "Abril", "Maig", "Juny", "Juliol", "Agost", "Setembre", "Octubre", "Novembre", "Desembre"];
-  const dies = new Date(any, mes + 1, 0).getDate();
-  const primer = (new Date(any, mes, 1).getDay() + 6) % 7;
-  const toKey = (d) => `${any}-${String(mes + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-  const esPassat = (k) => k < avuiKey();
-  const esMesActual = `${any}-${String(mes + 1).padStart(2, "0")}` <= avuiKey().slice(0, 7);
-  const toggleDia = (d) => {
-    const k = toKey(d);
-    if (blockedGlobal.includes(k) || esPassat(k)) return;
-    const seguent = new Date(k);
-    seguent.setDate(seguent.getDate() + 1);
-    const kSeguent = seguent.toISOString().slice(0, 10);
-    if (blockedGlobal.includes(kSeguent)) {
-      setAvis("L'endemà d'aquest dia no està disponible. Tria un altre dia d'entrada.");
-      setDataInici(null);
-      setDataFi(null);
-      return;
-    }
-    setAvis("");
-    setDataInici(k);
-    setDataFi(kSeguent);
-  };
-  const formatData = (key) => {
-    const [, m, d] = key.split("-");
-    return `${d} ${mesos[Number(m) - 1]}`;
-  };
-  const continuar = () => {
-    onIniciarReserva({ dataInici, dataFi });
-    go("Reserves");
-  };
+// Sense calendari: per reservar el Pack Romàntic cal trucar al telèfon.
+function PackRomanticPage({ go, s, NavBar, Footer, BackBtn }) {
   return (
     <div style={s.wrap}>
       <NavBar />
@@ -1032,68 +650,18 @@ function PackRomanticPage({ go, s, NavBar, Footer, BackBtn, onIniciarReserva }) 
             </div>
           ))}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24 }}>
-          <div style={{ background: "#fff", border: "0.5px solid #e0dbd0", borderRadius: 12, padding: "1.5rem" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <button disabled={esMesActual} onClick={() => { if (esMesActual) return; if (mes === 0) { setMes(11); setAny(y => y - 1); } else setMes(m => m - 1); setDataInici(null); setDataFi(null); setAvis(""); }} style={{ background: "none", border: "none", cursor: esMesActual ? "default" : "pointer", fontSize: 20, color: esMesActual ? "#ddd" : "#5a3e28" }}>‹</button>
-              <span style={{ fontFamily: "Georgia, serif", fontSize: 16, fontWeight: 500 }}>{mesos[mes]} {any}</span>
-              <button onClick={() => { if (mes === 11) { setMes(0); setAny(y => y + 1); } else setMes(m => m + 1); setDataInici(null); setDataFi(null); setAvis(""); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "#5a3e28" }}>›</button>
+        <div style={{ background: "#f0ebe2", borderRadius: 12, padding: "1.5rem", marginBottom: 16 }}>
+          <h3 style={{ fontFamily: "Georgia, serif", fontSize: 16, fontWeight: 500, color: "#3a2a18", marginTop: 0 }}>Una nit Pack Romàntic</h3>
+          {SUITES.map(su => (
+            <div key={su.id} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "0.5px solid #e0dbd0", fontFamily: "Arial, sans-serif", fontSize: 13 }}>
+              <span style={{ color: "#666" }}>{nomVisible(su.id)}</span>
+              <span style={{ fontWeight: 600, color: "#5a3e28" }}>{TARIFES[su.id].preu + PACK_ROMANTIC_PREU}€<span style={{ fontWeight: 400, color: "#999" }}> una nit</span></span>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 3 }}>
-              {["Dl", "Dt", "Dc", "Dj", "Dv", "Ds", "Dg"].map(d => <div key={d} style={{ textAlign: "center", fontSize: 11, color: "#999", padding: "4px 0", fontFamily: "Arial, sans-serif" }}>{d}</div>)}
-              {Array(primer).fill(null).map((_, i) => <div key={"e" + i} />)}
-              {Array(dies).fill(null).map((_, i) => {
-                const k = toKey(i + 1);
-                const blocked = blockedGlobal.includes(k) || esPassat(k);
-                const isInici = k === dataInici;
-                const isFi = k === dataFi;
-                return (
-                  <div key={i} onClick={() => toggleDia(i + 1)} style={{ aspectRatio: "1", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", borderRadius: 6, fontSize: 13, cursor: blocked ? "not-allowed" : "pointer", background: blocked ? (blockedGlobal.includes(k) && !esPassat(k) ? "#f6e4e0" : "#f0ece6") : (isInici || isFi) ? "#5a3e28" : "transparent", color: blocked ? "#ccc" : (isInici || isFi) ? "#fff" : "#2c2a25", fontWeight: (isInici || isFi) ? 600 : 400, fontFamily: "Arial, sans-serif" }}>
-                    {i + 1}
-                    {!esPassat(k) && <PuntetsSuites k={k} disponibilitat={disponibilitat} />}
-                  </div>
-                );
-              })}
-            </div>
-            <div style={{ marginTop: 12, fontSize: 12, color: "#aaa", fontFamily: "Arial, sans-serif", display: "flex", gap: 16, flexWrap: "wrap" }}>
-              <span>■ <span style={{ color: "#ccc" }}>No disponible</span></span>
-              <span style={{ color: "#5a3e28" }}>■ Entrada / Sortida</span>
-            </div>
-            <DetallDisponibilitat disponibilitat={disponibilitat} />
-            {carregant && (
-              <div style={{ marginTop: 10, fontFamily: "Arial, sans-serif", fontSize: 12, color: "#9a8060" }}>Carregant disponibilitat real...</div>
-            )}
-            {dispError && (
-              <div style={{ marginTop: 10, padding: "8px 12px", background: "#fdf3e3", border: "0.5px solid #e8d0a0", borderRadius: 8, fontFamily: "Arial, sans-serif", fontSize: 12, color: "#8a6a20" }}>
-                No s'ha pogut comprovar la disponibilitat en temps real. Confirmarem la reserva per correu un cop rebuda la sol·licitud.
-              </div>
-            )}
-            {avis && (
-              <div style={{ marginTop: 10, padding: "8px 12px", background: "#fdeceb", border: "0.5px solid #e8b0aa", borderRadius: 8, fontFamily: "Arial, sans-serif", fontSize: 12, color: "#a03028" }}>
-                {avis}
-              </div>
-            )}
-            <div style={{ marginTop: 10, fontFamily: "Arial, sans-serif", fontSize: 12, color: "#9a8060" }}>
-              {!dataInici && "Selecciona el dia d'entrada (1 nit)."}
-              {dataInici && dataFi && `Entrada: ${formatData(dataInici)} · Sortida: ${formatData(dataFi)}`}
-            </div>
-          </div>
-          <div>
-            <div style={{ background: "#f0ebe2", borderRadius: 12, padding: "1.5rem", marginBottom: 16 }}>
-              <h3 style={{ fontFamily: "Georgia, serif", fontSize: 16, fontWeight: 500, color: "#3a2a18", marginTop: 0 }}>Una nit Pack Romàntic</h3>
-              {SUITES.map(su => (
-                <div key={su.id} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "0.5px solid #e0dbd0", fontFamily: "Arial, sans-serif", fontSize: 13 }}>
-                  <span style={{ color: "#666" }}>{nomVisible(su.id)}</span>
-                  <span style={{ fontWeight: 600, color: "#5a3e28" }}>{TARIFES[su.id].preu + PACK_ROMANTIC_PREU}€<span style={{ fontWeight: 400, color: "#999" }}> una nit</span></span>
-                </div>
-              ))}
-            </div>
-            {dataInici && dataFi ? (
-              <button onClick={continuar} style={{ background: "#5a3e28", color: "#fff", border: "none", width: "100%", padding: "12px", borderRadius: 8, fontFamily: "Arial, sans-serif", fontSize: 15, cursor: "pointer", fontWeight: 600 }}>Continuar amb aquesta data →</button>
-            ) : (
-              <div style={{ background: "#fdf8f0", border: "0.5px solid #e0dbd0", borderRadius: 12, padding: "1.5rem", textAlign: "center", fontFamily: "Arial, sans-serif", fontSize: 14, color: "#aaa" }}>Selecciona un dia d'entrada al calendari</div>
-            )}
-          </div>
+          ))}
+        </div>
+        <div style={{ background: "#fff", border: "0.5px solid #e0dbd0", borderRadius: 12, padding: "1.5rem", textAlign: "center" }}>
+          <p style={{ fontFamily: "Arial, sans-serif", fontSize: 14, color: "#666", lineHeight: 1.7, margin: "0 0 16px" }}>Per reservar el Pack Romàntic, truca'ns directament al telèfon.</p>
+          <a href="tel:+34695842727" style={{ display: "inline-block", background: "#5a3e28", color: "#fff", textDecoration: "none", padding: "12px 32px", borderRadius: 8, fontFamily: "Arial, sans-serif", fontSize: 15, fontWeight: 600 }}>📞 Truca al +34 695 842 727</a>
         </div>
       </div>
       <Footer />
@@ -1113,7 +681,6 @@ const mobileCSS = `
 function AppInner() {
   const [page, setPage] = useState("Inici");
   const [menuObert, setMenuObert] = useState(false);
-  const [packSeed, setPackSeed] = useState(null);
   if (typeof document !== "undefined") {
     let styleEl = document.getElementById("responsive-css");
     if (!styleEl) {
@@ -1536,11 +1103,11 @@ function AppInner() {
   }
   // PÀGINA PACK ROMÀNTIC
   if (page === "Pack Romàntic") {
-    return <PackRomanticPage go={go} s={s} NavBar={NavBar} Footer={Footer} BackBtn={BackBtn} onIniciarReserva={(seed) => setPackSeed(seed)} />;
+    return <PackRomanticPage go={go} s={s} NavBar={NavBar} Footer={Footer} BackBtn={BackBtn} />;
   }
   // PÀGINA RESERVES
   if (page === "Reserves") {
-    return <ReservesPage go={go} s={s} NavBar={NavBar} Footer={Footer} packSeed={packSeed} onConsumSeed={() => setPackSeed(null)} />;
+    return <ReservesPage go={go} s={s} NavBar={NavBar} Footer={Footer} />;
   }
   // HOME
   return (
